@@ -1,12 +1,14 @@
 from decimal import Decimal
+import datetime
 
 from django.contrib.auth.hashers import identify_hasher, make_password
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from FitrivalsApp.models import (
     Circulo, Ejercicio, Entrenamiento, EntrenamientoEjercicio,
-    InvitacionCirculo, Reto, Usuario, fin_semana, inicio_semana,
+        InvitacionCirculo, Reto, Usuario, inicio_semana,
 )
 
 PASSWORD_DEMO = 'Fitrivals1234'
@@ -95,7 +97,7 @@ class Command(BaseCommand):
                 defaults={'descripcion': desc, 'puntos_recompensa': puntos},
             )
             reto.fecha_inicio = inicio_semana()
-            reto.fecha_fin = fin_semana()
+            reto.fecha_fin = inicio_semana() + datetime.timedelta(days=27)
             reto.save(update_fields=['fecha_inicio', 'fecha_fin'])
             if not reto.ejercicios.exists():
                 reto.ejercicios.set([ejercicios[e] for e in ejs])
@@ -131,6 +133,7 @@ class Command(BaseCommand):
                         peso_kg=Decimal('20'),
                     )
 
+        call_command('crear_roles')
         self.stdout.write(self.style.SUCCESS(
             f'{Ejercicio.objects.count()} ejercicios, {Usuario.objects.count()} usuarios, '
             f'{Circulo.objects.count()} círculos, {InvitacionCirculo.objects.count()} invitaciones, '

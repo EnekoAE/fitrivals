@@ -1,6 +1,8 @@
 import datetime
 
 from django.contrib.auth.hashers import make_password
+from django.contrib.auth.models import Group, User
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -175,3 +177,49 @@ class EjercicioInfoTest(BaseTest):
 class ModelosTest(BaseTest):
     def test_fechas_por_defecto_son_la_semana_actual(self):
         self.assertEqual(self.reto.estado_semana, 'ACTIVO')
+
+
+class AdminRolesTest(TestCase):
+    def setUp(self):
+        call_command('crear_roles', verbosity=0)
+        self.ejercicios = '/admin/FitrivalsApp/ejercicio/'
+        self.usuarios = '/admin/FitrivalsApp/usuario/'
+
+    def entrar(self, username):
+        self.assertTrue(self.client.login(username=username, password='Fitrivals1234'))
+
+    def test_comando_es_idempotente(self):
+        call_command('crear_roles', verbosity=0)
+        self.assertEqual(Group.objects.count(), 3)
+        self.assertEqual(User.objects.filter(is_staff=True).count(), 3)
+
+    def test_gestor_edita_contenido_pero_no_ve_usuarios(self):
+        self.entrar('gestor')
+        self.assertEqual(self.client.get(self.ejercicios).status_code, 200)
+        self.assertEqual(self.client.get(self.ejercicios + 'add/').status_code, 200)
+        self.assertEqual(self.client.get(self.usuarios).status_code, 403)
+
+    def test_moderador_ve_usuarios_pero_no_crea_ejercicios(self):
+        self.entrar('moderador')
+        self.assertEqual(self.client.get(self.usuarios).status_code, 200)
+        self.assertEqual(self.client.get(self.ejercicios + 'add/').status_code, 403)
+
+    def test_auditor_solo_lectura(self):
+        self.entrar('auditor')
+        self.assertEqual(self.client.get(self.ejercicios).status_code, 200)
+        self.assertEqual(self.client.get(self.usuarios).status_code, 200)
+        self.assertEqual(self.client.get(self.ejercicios + 'add/').status_code, 403)
+        self.assertEqual(self.client.get(self.usuarios + 'add/').status_code, 403)
+
+    def test_accion_reiniciar_puntos_solo_con_permiso_de_cambio(self):
+        usuario = Usuario.objects.create(nombre='ana', email='ana@test.com', password='x', puntos=70)
+        datos = {'action': 'reiniciar_puntos', '_selected_action': [usuario.pk]}
+        self.entrar('auditor')
+        self.client.post(self.usuarios, datos)
+        usuario.refresh_from_db()
+        self.assertEqual(usuario.puntos, 70)
+        self.client.logout()
+        self.entrar('moderador')
+        self.client.post(self.usuarios, datos)
+        usuario.refresh_from_db()
+        self.assertEqual(usuario.puntos, 0)
