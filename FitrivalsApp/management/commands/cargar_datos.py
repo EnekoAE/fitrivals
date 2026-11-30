@@ -13,7 +13,7 @@ from FitrivalsApp.models import (
 
 PASSWORD_DEMO = 'Fitrivals1234'
 
-EJERCICIOS = [
+EJERCICIOS = [   #cargar ejercicios
     ('Sentadilla', 'PIERNA', 'FACIL', 'Flexión de rodillas y cadera con la espalda recta hasta bajar los muslos paralelos al suelo.'),
     ('Sentadilla bulgara', 'PIERNA', 'INTERMEDIO', 'Sentadilla a una pierna con el pie trasero apoyado en un banco.'),
     ('Dominada', 'ESPALDA', 'INTERMEDIO', 'Elevar el cuerpo colgado de una barra hasta pasar la barbilla por encima.'),
@@ -36,7 +36,7 @@ EJERCICIOS = [
     ('Plancha plana', 'CORE', 'FACIL', 'Mantener el cuerpo alineado apoyado en antebrazos y puntas de los pies.'),
 ]
 
-USUARIOS = [
+USUARIOS = [           #cargar usuarios
     ('Jon Z', 'jon.z@fitrivals.test'),
     ('Dvid Zhu', 'dvid.zhu@fitrivals.test'),
     ('AL', 'al@fitrivals.test'),
@@ -44,7 +44,7 @@ USUARIOS = [
     ('Ane', 'ane@fitrivals.test'),
 ]
 
-RETOS = [
+RETOS = [        #cargar retos
     ('Full body al fallo', 'Circuito de cuerpo entero hasta el fallo muscular.', 10,
      ['Sentadilla', 'Dominada', 'Press de Banca', 'Plancha plana']),
     ('Press banca 100x8', 'Levanta 100 kg durante 8 repeticiones en press de banca.', 300,
