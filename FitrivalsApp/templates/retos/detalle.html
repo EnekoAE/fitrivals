@@ -13,8 +13,7 @@
 <div class="hero-card" style="margin-bottom: 2rem;">
     <div style="display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 0.75rem;">
         <span class="badge-orange" style="margin-bottom: 0;">
-            Semana del {{ reto.fecha_inicio|date:"j" }} al {{ reto.fecha_fin|date:"j \d\e F \d\e Y" }}
-        </span>
+            Semana del {% if reto.fecha_inicio.month != reto.fecha_fin.month %}{{ reto.fecha_inicio|date:"j \d\e F" }}{% else %}{{ reto.fecha_inicio|date:"j" }}{% endif %} al {{ reto.fecha_fin|date:"j \d\e F \d\e Y" }}        </span>
         <span class="points-badge" style="margin-bottom: 0;">Recompensa: +{{ reto.puntos_recompensa }} pts</span>
     </div>
     <h1>{{ reto.nombre }}</h1>

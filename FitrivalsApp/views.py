@@ -326,20 +326,43 @@ def detalle_circulo(request, pk):
         messages.error(request, 'No perteneces a este círculo.')
         return redirect('lista_circulos')
 
-    ranking = circulo.miembros.order_by('-puntos')
+    miembros_qs = circulo.miembros.all()
+    ranking = miembros_qs.order_by('-puntos')
     entrenamientos = (
-        Entrenamiento.objects.filter(usuario__in=circulo.miembros.all(), reto__isnull=True)
+        Entrenamiento.objects.filter(usuario__in=miembros_qs, reto__isnull=True)
         .select_related('usuario')
         .prefetch_related('entrenamientoejercicio_set__ejercicio')
         .order_by('-fecha')
     )
+
+    miembros_dict = {m.id: m for m in miembros_qs}
+    retos_qs = (
+        Reto.objects.filter(
+            Q(completado_por__in=miembros_qs) | Q(intentos__usuario__in=miembros_qs)
+        )
+        .prefetch_related('completado_por', 'intentos')
+        .distinct()
+        .order_by('-fecha_inicio')
+    )
+
+    retos_completados = []
+    for reto in retos_qs:
+        ids_completados = {u.id for u in reto.completado_por.all()} | {
+            intento.usuario_id for intento in reto.intentos.all()
+        }
+        reto.completado_por_circulo = sorted(
+            [miembros_dict[uid] for uid in miembros_dict if uid in ids_completados],
+            key=lambda u: u.nombre,
+        )
+        if reto.completado_por_circulo:
+            retos_completados.append(reto)
 
     es_anfitrion = (circulo.anfitrion_id == yo.pk)
     atletas_disponibles = []
     invitaciones_enviadas = []
 
     if es_anfitrion:
-        ids_miembros = list(circulo.miembros.values_list('id', flat=True))
+        ids_miembros = list(miembros_qs.values_list('id', flat=True))
         ids_pendientes = list(
             circulo.invitaciones.filter(estado='PENDIENTE').values_list('invitado_id', flat=True)
         )
@@ -350,6 +373,7 @@ def detalle_circulo(request, pk):
         'circulo': circulo,
         'ranking': ranking,
         'entrenamientos': entrenamientos,
+        'retos_completados': retos_completados,
         'es_anfitrion': es_anfitrion,
         'atletas_disponibles': atletas_disponibles,
         'invitaciones_enviadas': invitaciones_enviadas,
@@ -539,9 +563,38 @@ class RetoListView(ListView):
 
 class RetoDetailView(DetailView):
     model = Reto
-    queryset = Reto.objects.prefetch_related('ejercicios', 'completado_por', 'intentos__usuario')
+    queryset = Reto.objects.prefetch_related(
+        'ejercicios',
+        'completado_por',
+        'intentos__usuario',
+        'intentos__entrenamientoejercicio_set__ejercicio',
+    )
     template_name = 'retos/detalle.html'
     context_object_name = 'reto'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        reto = self.object
+
+        intentos_por_usuario = {
+            intento.usuario_id: intento for intento in reto.intentos.all()
+        }
+        usuarios_dict = {u.id: u for u in reto.completado_por.all()}
+        for uid, intento in intentos_por_usuario.items():
+            usuarios_dict[uid] = intento.usuario
+
+        participaciones = []
+        for u in sorted(usuarios_dict.values(), key=lambda x: (-x.puntos, x.nombre)):
+            intento = intentos_por_usuario.get(u.id)
+            marcas = list(intento.entrenamientoejercicio_set.all()) if intento else []
+            participaciones.append({
+                'usuario': u,
+                'intento': intento,
+                'marcas': marcas,
+            })
+
+        context['participaciones'] = participaciones
+        return context
 
 
 # FLUJO 1: Crear entrenamiento libre (NO es reto, NO suma puntos)
@@ -608,11 +661,32 @@ def completar_reto(request, pk):
 
     if reto.estado_semana != 'ACTIVO':
         return _rechazar(request, reto, 'Este reto no está activo esta semana.')
-    if reto.completado_por.filter(pk=usuario.pk).exists():
+    if reto.completado_por.filter(pk=usuario.pk).exists() \
+            or Entrenamiento.objects.filter(usuario=usuario, reto=reto).exists():
         return _rechazar(request, reto, 'Ya has completado este reto.')
 
     if request.method == 'POST':
+        duracion = _entero(request.POST.get('duracion_minutos'), 30)
+        notas = request.POST.get('notas', '')[:2000]
+
         with transaction.atomic():
+            entrenamiento = Entrenamiento.objects.create(
+                usuario=usuario,
+                reto=reto,
+                fecha=timezone.localdate(),
+                duracion_minutos=duracion,
+                notas=notas or f"Reto superado: {reto.nombre}",
+            )
+
+            for ejercicio in reto.ejercicios.all():
+                EntrenamientoEjercicio.objects.create(
+                    entrenamiento=entrenamiento,
+                    ejercicio=ejercicio,
+                    series=_entero(request.POST.get(f'series_{ejercicio.id}'), 3),
+                    repeticiones=_entero(request.POST.get(f'reps_{ejercicio.id}'), 10),
+                    peso_kg=_decimal(request.POST.get(f'peso_{ejercicio.id}')),
+                )
+
             reto.completado_por.add(usuario)
             Usuario.objects.filter(pk=usuario.pk).update(puntos=F('puntos') + reto.puntos_recompensa)
 

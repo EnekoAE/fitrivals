@@ -20,8 +20,7 @@
     <div style="flex: 1; min-width: 280px;">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
             <span class="badge-orange" style="margin-bottom: 0;">
-                Semana del {{ reto_activo.fecha_inicio|date:"j" }} al {{ reto_activo.fecha_fin|date:"j \d\e F" }}
-            </span>
+                Semana del {% if reto_activo.fecha_inicio.month != reto_activo.fecha_fin.month %}{{ reto_activo.fecha_inicio|date:"j \d\e F" }}{% else %}{{ reto_activo.fecha_inicio|date:"j" }}{% endif %} al {{ reto_activo.fecha_fin|date:"j \d\e F" }}            </span>
             <span class="points-badge" style="margin-bottom: 0;">+{{ reto_activo.puntos_recompensa }} pts</span>
         </div>
 
