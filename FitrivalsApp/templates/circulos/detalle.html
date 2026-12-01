@@ -45,19 +45,54 @@
     </table>
 </div>
 
-{% if es_anfitrion and atletas_disponibles %}
+{% if es_anfitrion %}
 <div class="info-card" style="margin-bottom: 2rem;">
     <h3>Invitar atletas a {{ circulo.nombre }}</h3>
-    <form method="post" action="{% url 'invitar_circulo' %}" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
+
+    <form id="form-invitar-circulo" method="post" action="{% url 'invitar_circulo' %}">
         {% csrf_token %}
         <input type="hidden" name="circulo_id" value="{{ circulo.pk }}">
-        <select name="invitado_id" style="flex: 1; min-width: 220px;">
-            {% for atleta in atletas_disponibles %}
-                <option value="{{ atleta.pk }}">{{ atleta.nombre }}</option>
-            {% endfor %}
-        </select>
-        <button type="submit" class="btn-primary-strava">Enviar invitación</button>
+        <input type="hidden" name="invitado_id" id="invitado-id-oculto" value="">
+
+        {# Chip con el atleta seleccionado listo para invitar #}
+        <div id="atleta-elegido-box" style="display: none; margin-bottom: 0.65rem;">
+            <span style="display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.75rem; background: #FFF3ED; color: #FC4C02; border: 1px solid #FDBA9A; border-radius: 999px; font-size: 0.9rem; font-weight: 600;">
+                <span id="atleta-elegido-nombre"></span>
+                <span id="quitar-atleta-elegido" style="cursor: pointer; font-weight: 700; font-size: 1.05rem; line-height: 1;">&times;</span>
+            </span>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start;">
+            <div style="flex: 1; min-width: 220px;">
+                <input type="text"
+                       id="buscador-invitar-circulo"
+                       placeholder="Escribe el nombre de un atleta para comprobar o invitar..."
+                       autocomplete="off">
+
+                {# Resultados dinámicos al escribir (máximo 4) #}
+                <div id="resultados-invitar-circulo"
+                     style="display: none; margin-top: 0.35rem; background: #FFFFFF; border: 1px solid var(--border-light, #E5E7EB); border-radius: 6px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+                </div>
+            </div>
+
+            <button type="submit" id="btn-enviar-invitacion" class="btn-primary-strava" disabled style="opacity: 0.55; cursor: not-allowed;">
+                Enviar invitación
+            </button>
+        </div>
     </form>
+
+    {# Datos de atletas disponibles, pendientes y miembros para filtrar en cliente #}
+    <div id="datos-atletas-circulo" style="display: none;">
+        {% for atleta in atletas_disponibles %}
+            <span data-id="{{ atleta.pk }}" data-nombre="{{ atleta.nombre }}" data-estado="disponible"></span>
+        {% endfor %}
+        {% for inv in invitaciones_enviadas %}
+            <span data-id="{{ inv.invitado.pk }}" data-nombre="{{ inv.invitado.nombre }}" data-estado="pendiente"></span>
+        {% endfor %}
+        {% for miembro in ranking %}
+            <span data-id="{{ miembro.pk }}" data-nombre="{{ miembro.nombre }}" data-estado="miembro"></span>
+        {% endfor %}
+    </div>
 
     {% if invitaciones_enviadas %}
         <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.85rem; margin-bottom: 0;">
@@ -129,4 +164,138 @@
     </div>
     {% endfor %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    var $buscador = $('#buscador-invitar-circulo');
+    if ($buscador.length === 0) return;
+
+    var $resultados = $('#resultados-invitar-circulo');
+    var $inputOculto = $('#invitado-id-oculto');
+    var $elegidoBox = $('#atleta-elegido-box');
+    var $elegidoNombre = $('#atleta-elegido-nombre');
+    var $btnEnviar = $('#btn-enviar-invitacion');
+
+    var atletas = [];
+    $('#datos-atletas-circulo span').each(function() {
+        atletas.push({
+            id: $(this).attr('data-id'),
+            nombre: $(this).attr('data-nombre'),
+            estado: $(this).attr('data-estado')
+        });
+    });
+
+    function seleccionarAtleta(id, nombre) {
+        $inputOculto.val(id);
+        $elegidoNombre.text(nombre);
+        $elegidoBox.show();
+        $btnEnviar.prop('disabled', false).css({'opacity': '1', 'cursor': 'pointer'});
+        $buscador.val('');
+        $resultados.hide();
+    }
+
+    function limpiarSeleccion() {
+        $inputOculto.val('');
+        $elegidoBox.hide();
+        $btnEnviar.prop('disabled', true).css({'opacity': '0.55', 'cursor': 'not-allowed'});
+    }
+
+    $buscador.on('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+        }
+    });
+
+    $buscador.on('input', function() {
+        var texto = $(this).val().toLowerCase().trim();
+        $resultados.empty();
+
+        if (!texto) {
+            $resultados.hide();
+            return;
+        }
+
+        var coincidencias = $.grep(atletas, function(a) {
+            return a.nombre.toLowerCase().indexOf(texto) !== -1;
+        }).slice(0, 4);
+
+        if (coincidencias.length === 0) {
+            $resultados.append(
+                $('<div></div>').css({
+                    'padding': '0.65rem 0.9rem',
+                    'font-size': '0.9rem',
+                    'color': 'var(--text-muted, #6B7280)'
+                }).text('No se encontró ningún atleta con ese nombre.')
+            ).show();
+            return;
+        }
+
+        $.each(coincidencias, function(_, atleta) {
+            var $fila = $('<div></div>').css({
+                'display': 'flex',
+                'justify-content': 'space-between',
+                'align-items': 'center',
+                'padding': '0.65rem 0.9rem',
+                'border-bottom': '1px solid var(--border-light, #F3F4F6)',
+                'font-size': '0.95rem'
+            });
+
+            if (atleta.estado === 'disponible') {
+                $fila.css('cursor', 'pointer');
+                $fila.append($('<strong></strong>').text(atleta.nombre));
+                $fila.append($('<span>+ Seleccionar</span>').css({
+                    'color': '#FC4C02',
+                    'font-weight': '600',
+                    'font-size': '0.85rem'
+                }));
+                $fila.on('mouseenter', function() { $(this).css('background', '#F9FAFB'); });
+                $fila.on('mouseleave', function() { $(this).css('background', '#FFFFFF'); });
+                $fila.on('click', function() {
+                    seleccionarAtleta(atleta.id, atleta.nombre);
+                });
+            } else if (atleta.estado === 'pendiente') {
+                $fila.css({'background': '#FAFAFA', 'color': 'var(--text-muted, #6B7280)'});
+                $fila.append($('<span></span>').text(atleta.nombre));
+                $fila.append($('<span>Invitación pendiente</span>').css({
+                    'font-size': '0.8rem',
+                    'font-weight': '600',
+                    'padding': '0.2rem 0.55rem',
+                    'border-radius': '999px',
+                    'background': '#FEF3C7',
+                    'color': '#92400E'
+                }));
+            } else {
+                $fila.css({'background': '#FAFAFA', 'color': 'var(--text-muted, #6B7280)'});
+                $fila.append($('<span></span>').text(atleta.nombre));
+                $fila.append($('<span>Ya está en el círculo</span>').css({
+                    'font-size': '0.8rem',
+                    'font-weight': '600',
+                    'padding': '0.2rem 0.55rem',
+                    'border-radius': '999px',
+                    'background': '#ECFDF5',
+                    'color': '#065F46'
+                }));
+            }
+
+            $resultados.append($fila);
+        });
+
+        $resultados.show();
+    });
+
+    $('#quitar-atleta-elegido').on('click', function() {
+        limpiarSeleccion();
+        $buscador.focus();
+    });
+
+    $('#form-invitar-circulo').on('submit', function(e) {
+        if (!$inputOculto.val()) {
+            e.preventDefault();
+            $buscador.focus();
+        }
+    });
+});
+</script>
 {% endblock %}
