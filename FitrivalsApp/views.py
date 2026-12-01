@@ -133,7 +133,7 @@ def index(request):
     })
 
 
-#usuarios
+# usuarios
 def registro_usuario(request):
     if request.method == 'POST':
         form = RegistroUsuarioForm(request.POST)
@@ -478,9 +478,14 @@ def lista_ejercicios(request):
         'total_ejercicios': len(ejercicios),
     })
 
+
 def ejercicio_info(request, pk):
     ejercicio = get_object_or_404(Ejercicio, pk=pk)
-    retos = list(ejercicio.retos.values_list('nombre', flat=True)[:5])
+    hoy = timezone.localdate()
+    retos = list(
+        ejercicio.retos.filter(fecha_inicio__lte=hoy, fecha_fin__gte=hoy)
+        .values_list('nombre', flat=True)
+    )
     return JsonResponse({
         'nombre': ejercicio.nombre,
         'grupo': ejercicio.get_grupo_muscular_display(),
@@ -492,11 +497,17 @@ def ejercicio_info(request, pk):
 
 def detalle_ejercicio(request, pk):
     ejercicio = get_object_or_404(Ejercicio, pk=pk)
+    hoy = timezone.localdate()
+    retos_activos = ejercicio.retos.filter(
+        fecha_inicio__lte=hoy,
+        fecha_fin__gte=hoy,
+    ).order_by('fecha_inicio')
+
     return render(request, 'ejercicios/detalle.html', {
         'ejercicio': ejercicio,
         'imagen_ejercicio': _obtener_imagen_ejercicio(ejercicio),
+        'retos_activos': retos_activos,
     })
-
 
 
 def lista_entrenamientos(request):

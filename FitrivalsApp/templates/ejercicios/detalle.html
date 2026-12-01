@@ -26,14 +26,21 @@
         {% endif %}
     </div>
 
-    <h2>Retos que incluyen este ejercicio</h2>
-    <ul>
-        {% for reto in ejercicio.retos.all %}
-            <li><a href="{% url 'detalle_reto' reto.pk %}">{{ reto.nombre }}</a></li>
-        {% empty %}
-            <li>Ningún reto incluye este ejercicio todavía.</li>
-        {% endfor %}
-    </ul>
+    <h2>Reto activo esta semana</h2>
+    {% if retos_activos %}
+        <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem;">
+            {% for reto in retos_activos %}
+                <a href="{% url 'detalle_reto' reto.pk %}" class="info-card" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; text-decoration: none;">
+                    <strong style="color: var(--text-dark);">{{ reto.nombre }}</strong>
+                    <span class="badge-orange" style="margin-bottom: 0;">Incluido en el reto activo (+{{ reto.puntos_recompensa }} pts)</span>
+                </a>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="info-card" style="margin-bottom: 1.5rem;">
+            <p style="margin: 0; color: var(--text-muted);">Este ejercicio no está incluido en el reto activo de esta semana.</p>
+        </div>
+    {% endif %}
 
     <div class="detalle-acciones">
         <a href="{% url 'lista_ejercicios' %}" class="btn-secondary-strava">← Volver al Catálogo</a>
