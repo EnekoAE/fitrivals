@@ -103,7 +103,7 @@ def _obtener_imagen_ejercicio(ejercicio):
     return None
 
 
-# Página Principal (Clasificación por círculos, sin actividad reciente)
+# pag principal
 def index(request):
     retos = Reto.objects.all()
     mis_circulos = Circulo.objects.none()
@@ -133,7 +133,7 @@ def index(request):
     })
 
 
-# Portal de Usuarios: Registro, Login y Logout
+#usuarios
 def registro_usuario(request):
     if request.method == 'POST':
         form = RegistroUsuarioForm(request.POST)
@@ -174,7 +174,7 @@ def logout_usuario(request):
     return redirect('index')
 
 
-# Directorio de Atletas
+# atletas
 def lista_usuarios(request):
     usuario_id = request.session.get('usuario_id')
     if not usuario_id:
@@ -264,7 +264,7 @@ def detalle_usuario(request, pk):
     })
 
 
-# Gestión de Círculos e Invitaciones
+# circulo e invitaciones
 def lista_circulos(request):
     usuario_id = request.session.get('usuario_id')
     if not usuario_id:
@@ -441,7 +441,7 @@ def responder_invitacion(request, pk):
     return redirect('lista_circulos')
 
 
-# Vistas de Ejercicios (agrupados en 3 bloques: Tren Superior, Tren Inferior y Core)
+# vistas de ejercicios
 def lista_ejercicios(request):
     ejercicios = list(Ejercicio.objects.all().order_by('nombre'))
     bloques = {
@@ -498,7 +498,7 @@ def detalle_ejercicio(request, pk):
     })
 
 
-# Redirige cualquier acceso antiguo de entrenamientos a la pestaña de Círculos
+
 def lista_entrenamientos(request):
     return redirect('lista_circulos')
 
@@ -522,7 +522,7 @@ def detalle_entrenamiento(request, pk):
     return render(request, 'entrenamientos/detalle.html', {'entrenamiento': entrenamiento})
 
 
-# Vistas Basadas en Clases para Retos Semanales
+# vistas basadas en clases para retos semanales
 class RetoListView(ListView):
     model = Reto
     template_name = 'retos/lista.html'
@@ -597,7 +597,7 @@ class RetoDetailView(DetailView):
         return context
 
 
-# FLUJO 1: Crear entrenamiento libre (NO es reto, NO suma puntos)
+# crear entrenamiento
 def crear_entrenamiento(request):
     usuario_id = request.session.get('usuario_id')
     if not usuario_id:
@@ -641,7 +641,7 @@ def crear_entrenamiento(request):
     })
 
 
-# FLUJO 2: Completar un reto (NO crea entrenamiento, SÍ suma puntos y soporta AJAX)
+# completar reto
 def _rechazar(request, reto, mensaje, status=400):
     if _es_ajax(request):
         return JsonResponse({'ok': False, 'mensaje': mensaje}, status=status)
