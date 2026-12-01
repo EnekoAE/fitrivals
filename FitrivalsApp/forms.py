@@ -2,6 +2,7 @@ from django import forms
 from .models import Usuario, Entrenamiento, Circulo
 from django.contrib.auth.password_validation import validate_password
 
+
 class RegistroUsuarioForm(forms.ModelForm):
     password = forms.CharField(
         label='Contraseña',
@@ -28,6 +29,7 @@ class RegistroUsuarioForm(forms.ModelForm):
                 'required': True,
             }),
         }
+
     def clean_password(self):
         password = self.cleaned_data.get('password')
         usuario_temporal = Usuario(
@@ -36,7 +38,6 @@ class RegistroUsuarioForm(forms.ModelForm):
         )
         validate_password(password, user=usuario_temporal)
         return password
-    
 
 
 class LoginUsuarioForm(forms.Form):
@@ -92,5 +93,6 @@ class CirculoForm(forms.ModelForm):
 
     def __init__(self, *args, usuario_actual=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['invitados'].label_from_instance = lambda obj: obj.nombre
         if usuario_actual:
             self.fields['invitados'].queryset = Usuario.objects.exclude(pk=usuario_actual.pk).order_by('nombre')

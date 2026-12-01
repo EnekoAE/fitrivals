@@ -8,28 +8,183 @@
         <a href="{% url 'lista_circulos' %}" class="btn-secondary-strava">← Volver a mis círculos</a>
     </div>
 
-    <div class="hero-card">
+    <div class="form-card">
         <form method="post">
             {% csrf_token %}
-            <p>
-                <label for="{{ form.nombre.id_for_label }}"><strong>{{ form.nombre.label }}</strong></label><br>
+
+            <div class="form-group">
+                <label for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>
                 {{ form.nombre }}
                 {{ form.nombre.errors }}
-            </p>
-            <p>
-                <label for="{{ form.descripcion.id_for_label }}"><strong>{{ form.descripcion.label }}</strong></label><br>
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.descripcion.id_for_label }}">{{ form.descripcion.label }}</label>
                 {{ form.descripcion }}
                 {{ form.descripcion.errors }}
-            </p>
+            </div>
 
             {% if form.invitados.field.queryset %}
-                <div style="margin: 1rem 0;">
-                    <p><strong>{{ form.invitados.label }}</strong></p>
-                    {{ form.invitados }}
+                <div class="form-group">
+                    <label for="buscador-atletas">{{ form.invitados.label }}</label>
+
+                    {# Chips de atletas ya seleccionados #}
+                    <div id="atletas-seleccionados" style="display: none; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.65rem;"></div>
+
+                    {# Buscador (sin lista desplegada por defecto) #}
+                    <input type="text"
+                           id="buscador-atletas"
+                           placeholder="Escribe el nombre de un atleta para buscar..."
+                           autocomplete="off">
+
+                    {# Resultados dinámicos (máximo 4 al escribir) #}
+                    <div id="resultados-busqueda"
+                         style="display: none; margin-top: 0.35rem; background: #FFFFFF; border: 1px solid var(--border-light, #E5E7EB); border-radius: 6px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+                    </div>
+
+                    {# Checkboxes ocultos que Django recibe al enviar el formulario #}
+                    <div id="inputs-ocultos-invitados" style="display: none;">
+                        {% for checkbox in form.invitados %}
+                            <input type="checkbox"
+                                   name="invitados"
+                                   value="{{ checkbox.data.value }}"
+                                   data-nombre="{{ checkbox.choice_label }}"
+                                   {% if checkbox.data.selected %}checked{% endif %}>
+                        {% endfor %}
+                    </div>
                 </div>
             {% endif %}
 
             <button type="submit" class="btn-primary-strava">Crear círculo y enviar solicitudes</button>
         </form>
     </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    var $buscador = $('#buscador-atletas');
+    var $resultados = $('#resultados-busqueda');
+    var $seleccionados = $('#atletas-seleccionados');
+    var $checkboxes = $('#inputs-ocultos-invitados input[type="checkbox"]');
+
+    function pintarSeleccionados() {
+        $seleccionados.empty();
+        var hayAlguno = false;
+
+        $checkboxes.filter(':checked').each(function() {
+            hayAlguno = true;
+            var id = $(this).val();
+            var nombre = $(this).data('nombre');
+
+            var $chip = $('<span></span>').css({
+                'display': 'inline-flex',
+                'align-items': 'center',
+                'gap': '0.4rem',
+                'padding': '0.3rem 0.65rem',
+                'background': '#FFF3ED',
+                'color': '#FC4C02',
+                'border': '1px solid #FDBA9A',
+                'border-radius': '999px',
+                'font-size': '0.88rem',
+                'font-weight': '600'
+            }).text(nombre);
+
+            var $quitar = $('<span>&times;</span>').attr('data-id', id).css({
+                'cursor': 'pointer',
+                'font-weight': '700',
+                'font-size': '1rem',
+                'line-height': '1'
+            });
+
+            $chip.append($quitar);
+            $seleccionados.append($chip);
+        });
+
+        $seleccionados.css('display', hayAlguno ? 'flex' : 'none');
+    }
+
+    function buscarAtletas() {
+        var texto = $buscador.val().toLowerCase().trim();
+        $resultados.empty();
+
+        if (!texto) {
+            $resultados.hide();
+            return;
+        }
+
+        var coincidencias = [];
+        $checkboxes.not(':checked').each(function() {
+            var nombre = String($(this).data('nombre'));
+            if (nombre.toLowerCase().indexOf(texto) !== -1) {
+                coincidencias.push({ id: $(this).val(), nombre: nombre });
+            }
+        });
+
+        var limite = coincidencias.slice(0, 4);
+
+        if (limite.length === 0) {
+            $resultados.append(
+                $('<div></div>').css({
+                    'padding': '0.65rem 0.9rem',
+                    'font-size': '0.9rem',
+                    'color': 'var(--text-muted, #6B7280)'
+                }).text('No se encontraron atletas con ese nombre.')
+            ).show();
+            return;
+        }
+
+        $.each(limite, function(_, atleta) {
+            var $fila = $('<div></div>').attr('data-id', atleta.id).css({
+                'display': 'flex',
+                'justify-content': 'space-between',
+                'align-items': 'center',
+                'padding': '0.65rem 0.9rem',
+                'border-bottom': '1px solid var(--border-light, #F3F4F6)',
+                'cursor': 'pointer',
+                'font-size': '0.95rem'
+            });
+
+            $fila.append($('<strong></strong>').text(atleta.nombre));
+            $fila.append($('<span>+ Añadir</span>').css({
+                'color': '#FC4C02',
+                'font-weight': '600',
+                'font-size': '0.85rem'
+            }));
+
+            $fila.on('mouseenter', function() { $(this).css('background', '#F9FAFB'); });
+            $fila.on('mouseleave', function() { $(this).css('background', '#FFFFFF'); });
+
+            $resultados.append($fila);
+        });
+
+        $resultados.show();
+    }
+
+    $buscador.on('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+        }
+    });
+
+    $buscador.on('input', buscarAtletas);
+
+    $resultados.on('click', 'div[data-id]', function() {
+        var id = $(this).attr('data-id');
+        $checkboxes.filter('[value="' + id + '"]').prop('checked', true);
+        pintarSeleccionados();
+        $buscador.val('');
+        $resultados.hide();
+    });
+
+    $seleccionados.on('click', 'span[data-id]', function() {
+        var id = $(this).attr('data-id');
+        $checkboxes.filter('[value="' + id + '"]').prop('checked', false);
+        pintarSeleccionados();
+        buscarAtletas();
+    });
+
+    pintarSeleccionados();
+});
+</script>
 {% endblock %}
